@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>BMI Advice App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --bg:#0f172a; --card:#111827; --text:#e5e7eb;
+      --muted:#94a3b8; --good:#10b981; --warn:#f59e0b; --bad:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; display:grid; place-items:center;
+      font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:var(--text);
+      background: radial-gradient(1200px 600px at 70% -20%, #1f2937 0%, #0b1220 45%, #0f172a 100%);
+    }
+    .card{
+      width:min(720px,92vw);
+      background:rgba(17,24,39,.92);
+      border:1px solid rgba(148,163,184,.18);
+      border-radius:20px; padding:22px; box-shadow:0 10px 40px rgba(0,0,0,.35);
+    }
+    .topbar{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px}
+    h1{margin:0; font-size:clamp(22px,4vw,30px)}
+    .lang-btn{
+      padding:8px 12px; border-radius:10px; border:1px solid rgba(148,163,184,.28);
+      background:#0b1220; color:var(--text); cursor:pointer; font-weight:600;
+    }
+    p.muted{color:var(--muted); margin-top:4px}
+    .grid{display:grid; gap:12px; grid-template-columns:1fr}
+    @media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
+    label{font-size:14px; color:var(--muted)}
+    input{
+      width:100%; padding:12px 12px; border-radius:12px;
+      border:1px solid rgba(148,163,184,.28); background:#0b1220; color:var(--text)
+    }
+    button.primary{
+      grid-column:1/-1; padding:12px 14px; border-radius:12px; border:none;
+      font-weight:600; cursor:pointer; background:linear-gradient(90deg,#22c55e,#16a34a); color:white
+    }
+    .result{margin-top:14px; padding:14px; border-radius:14px; background:#0b1220; border:1px solid rgba(148,163,184,.18)}
+    .badge{display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; border:1px solid rgba(148,163,184,.25); margin-left:8px}
+    .good{border-color:var(--good); color:var(--good)}
+    .warn{border-color:var(--warn); color:var(--warn)}
+    .bad{border-color:var(--bad); color:var(--bad)}
+    ul{margin:10px 0 0 16px}
+    footer{margin-top:10px; color:var(--muted); font-size:12px}
+    .back-btn {
+      display:inline-block;
+      margin-top:18px;
+      padding:10px 18px;
+      background:#2563eb;
+      color:white;
+      border-radius:8px;
+      text-decoration:none;
+      font-size:14px;
+      font-weight:600;
+    }
+    .back-btn:hover { background:#1d4ed8; }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="title">
+    <div class="topbar">
+      <h1 id="title">BMIとアドバイス</h1>
+      <button id="langBtn" class="lang-btn" aria-label="言語を切り替える">English</button>
+    </div>
+    <p id="sub" class="muted">身長と体重を入力してください。BMIカテゴリーと実践的な次のステップのアドバイスが表示されます。</p>
+
+    <section class="grid" aria-label="Inputs">
+      <div>
+        <label for="height" id="labelHeight">身長 (cm)</label>
+        <input id="height" type="number" inputmode="decimal" placeholder="例: 172" min="50" max="260" />
+      </div>
+      <div>
+        <label for="weight" id="labelWeight">体重 (kg)</label>
+        <input id="weight" type="number" inputmode="decimal" placeholder="例: 70" min="20" max="400" />
+      </div>
+      <div>
+        <label for="age" id="labelAge">年齢（任意）</label>
+        <input id="age" type="number" inputmode="numeric" placeholder="例: 24" min="5" max="100" />
+      </div>
+      <button id="calcBtn" class="primary">計算してアドバイスを受ける</button>
+    </section>
+
+    <section id="output" class="result" aria-live="polite" hidden>
+      <div id="headline"></div>
+      <ul id="adviceList"></ul>
+      <footer id="disclaimer"></footer>
+      <a id="backLink" href="index.html" class="back-btn">← ホームに戻る</a>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const height = $("height"), weight = $("weight"), age = $("age");
+    const calcBtn = $("calcBtn"), out = $("output"), headline = $("headline"),
+          adviceList = $("adviceList"), disclaimer = $("disclaimer"),
+          title = $("title"), sub = $("sub"), labelHeight = $("labelHeight"),
+          labelWeight = $("labelWeight"), labelAge = $("labelAge"),
+          langBtn = $("langBtn"), backLink = $("backLink");
+
+    const i18n = {
+      en: {
+        appTitle: "BMI & Advice",
+        sub: "Enter your height and weight. You'll see your BMI category and practical next-step advice.",
+        labels: { height: "Height (cm)", weight: "Weight (kg)", age: "Age (optional)" },
+        placeholders: { height: "e.g. 172", weight: "e.g. 70", age: "e.g. 24" },
+        calc: "Calculate & Get Advice",
+        back: "← Back to Home",
+        toggleBtn: "日本語",
+        error: "Please enter valid height & weight.",
+        headlinePrefix: "Your BMI",
+        cat: { underweight: "Underweight", normal: "Normal", overweight: "Overweight", obesity: "Obesity" },
+        tips: {
+          underweight: [
+            "Aim for a gentle calorie surplus (+250–400 kcal/day) with balanced meals.",
+            "Include protein at each meal (eggs, fish, chicken, tofu, beans).",
+            "Add calorie-dense, nutritious foods (nuts, milk/yogurt, avocado, olive oil).",
+            "Strength training 2–3×/week to promote healthy weight gain (muscle).",
+            "If you’ve unintentionally lost weight or have poor appetite, consult a doctor."
+          ],
+          normal: [
+            "Maintain a balanced plate (½ vegetables, ¼ protein, ¼ whole grains).",
+            "Keep active: at least 150 min/week moderate exercise + 2 days strength.",
+            "Prioritize sleep (7–9 h) and hydration (≈30–35 ml/kg/day).",
+            "Routine check-ins every few months to ensure stability."
+          ],
+          overweight: [
+            "Target a mild calorie deficit (−300–500 kcal/day) focused on whole foods.",
+            "Aim for 1.2–1.8 g protein per kg/day to preserve muscle while losing fat.",
+            "Walk 8–10k steps/day + 2–3×/week strength training.",
+            "Reduce sugary drinks, ultra-processed snacks, late-night grazing."
+          ],
+          obesity: [
+            "Begin with a structured deficit (−500–700 kcal/day) and regular movement.",
+            "Strength + low-impact cardio most days; progress gradually.",
+            "Focus meals on lean protein, high-fiber carbs, vegetables, healthy fats.",
+            "Discuss a personalized plan with a clinician—especially if BMI ≥ 35 or you have health conditions."
+          ],
+          extremeLow: "BMI is very low—please consult a doctor.",
+          extremeHigh: "BMI is very high—medical guidance is recommended.",
+          pediatric: "BMI cutoffs differ for children/teens—use pediatric charts.",
+          screenNote: "BMI is a screening tool; it doesn’t directly measure body fat or fitness."
+        },
+        disclaimer: "Health disclaimer: General education, not medical advice."
+      },
+      ja: {
+        appTitle: "BMIとアドバイス",
+        sub: "身長と体重を入力してください。BMIの区分と、実践しやすい次のステップのアドバイスを表示します。",
+        labels: { height: "身長 (cm)", weight: "体重 (kg)", age: "年齢（任意）" },
+        placeholders: { height: "例: 172", weight: "例: 70", age: "例: 24" },
+        calc: "計算してアドバイスを受ける",
+        back: "← ホームに戻る",
+        toggleBtn: "English",
+        error: "身長と体重を正しく入力してください。",
+        headlinePrefix: "あなたのBMI",
+        cat: { underweight: "やせ", normal: "普通体重", overweight: "過体重", obesity: "肥満" },
+        tips: {
+          underweight: [
+            "バランスの良い食事で1日+250〜400kcal程度のゆるやかな増量を目指す。",
+            "毎食たんぱく質（卵・魚・鶏肉・豆腐・豆類）を取り入れる。",
+            "ナッツ・牛乳/ヨーグルト・アボカド・オリーブ油など栄養密度の高い食材を追加。",
+            "筋力トレーニングを週2〜3回行い、健康的に体重（筋肉）を増やす。",
+            "意図せず体重減少した/食欲がない場合は医療機関に相談を。"
+          ],
+          normal: [
+            "皿の目安は『野菜1/2・たんぱく質1/4・全粒穀物1/4』でバランスを保つ。",
+            "週合計150分以上の中強度運動＋週2日の筋トレを習慣化。",
+            "睡眠（7〜9時間）と水分補給（体重×約30〜35ml/日）を優先。",
+            "数か月ごとに状態をチェックして安定を確認。"
+          ],
+          overweight: [
+            "未精製の食材中心で1日−300〜500kcalの軽めのエネルギー赤字を目標に。",
+            "筋肉を保つため体重1kgあたり1.2〜1.8gのたんぱく質を意識。",
+            "1日8,000〜10,000歩＋週2〜3回の筋トレを継続。",
+            "清涼飲料・超加工スナック・夜食を控える。"
+          ],
+          obesity: [
+            "−500〜700kcal/日の計画的な赤字と定期的な運動から開始し、段階的に強度を上げる。",
+            "筋トレ＋低負荷の有酸素運動を多めに実施。",
+            "主食は食物繊維の多い炭水化物、主菜は脂肪の少ないたんぱく質、野菜と良質な脂質を中心に。",
+            "BMIが35以上、または持病がある場合は医療者と個別計画を相談。"
+          ],
+          extremeLow: "BMIが非常に低いです。医療機関への相談をおすすめします。",
+          extremeHigh: "BMIが非常に高いです。医療的サポートの検討をおすすめします。",
+          pediatric: "18歳未満は小児の成長曲線を用いる必要があります。",
+          screenNote: "BMIはスクリーニング指標であり、体脂肪や体力を直接測るものではありません。"
+        },
+        disclaimer: "医療に関する注意：本アプリは一般的な教育目的であり、医療行為ではありません。"
+      }
+    };
+
+    let lang = "ja";
+
+    function setLang(newLang){
+      lang = newLang;
+      const t = i18n[lang];
+      document.documentElement.lang = lang;
+      title.textContent = t.appTitle;
+      sub.textContent = t.sub;
+      labelHeight.textContent = t.labels.height;
+      labelWeight.textContent = t.labels.weight;
+      labelAge.textContent = t.labels.age;
+      height.placeholder = t.placeholders.height;
+      weight.placeholder = t.placeholders.weight;
+      age.placeholder = t.placeholders.age;
+      calcBtn.textContent = t.calc;
+      backLink.textContent = t.back;
+      langBtn.textContent = i18n[lang].toggleBtn;
+      langBtn.setAttribute("aria-label", lang === "ja" ? "Switch language" : "言語を切り替える");
+
+
+      if (!out.hidden) {
+ 
+        calc(true);
+      }
+    }
+
+    function classify(bmi){
+      if (bmi < 18.5) return {key:"underweight", tone:"warn"};
+      if (bmi < 25)   return {key:"normal", tone:"good"};
+      if (bmi < 30)   return {key:"overweight", tone:"warn"};
+      return {key:"obesity", tone:"bad"};
+    }
+
+    function buildAdvice(bmi, catKey, ageVal){
+      const t = i18n[lang].tips;
+      const items = [...t[catKey]];
+      if (bmi < 16) items.push(t.extremeLow);
+      if (bmi >= 40) items.push(t.extremeHigh);
+      if (ageVal && ageVal < 18) items.push(t.pediatric);
+      items.push(t.screenNote);
+      return items;
+    }
+
+    function calc(keepValuesOnly=false){
+      const h = parseFloat(height.value);
+      const w = parseFloat(weight.value);
+      const a = parseFloat(age.value);
+
+      if (!(h>0 && w>0)) {
+        out.hidden = false;
+        headline.innerHTML = `<span style="color:#ef4444">${i18n[lang].error}</span>`;
+        adviceList.innerHTML = "";
+        disclaimer.textContent = "";
+        return;
+      }
+
+      const bmi = w / ((h/100) ** 2);
+      const bmiRounded = Math.round(bmi*10)/10;
+      const {key, tone} = classify(bmiRounded);
+      const advice = buildAdvice(bmiRounded, key, a);
+
+      const toneClass = tone === "good" ? "badge good" : tone === "warn" ? "badge warn" : "badge bad";
+
+      out.hidden = false;
+      headline.innerHTML = `
+        <strong>${i18n[lang].headlinePrefix}: ${bmiRounded}</strong>
+        <span class="${toneClass}">${i18n[lang].cat[key]}</span>
+      `;
+      adviceList.innerHTML = advice.map(t => `<li>${t}</li>`).join("");
+      disclaimer.textContent = i18n[lang].disclaimer;
+    }
+
+    calcBtn.addEventListener("click", () => calc());
+    langBtn.addEventListener("click", () => setLang(lang === "ja" ? "en" : "ja"));
+
+    setLang("ja");
+  </script>
+</body>
+</html>
